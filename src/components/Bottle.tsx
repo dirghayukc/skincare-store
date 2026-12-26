@@ -1,8 +1,7 @@
-import { useRef, useState } from 'react'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useRef } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer, Resize, Center, useGLTF } from '@react-three/drei'
 import { Vector2, type Group } from 'three'
-import type { ThreeEvent } from '@react-three/fiber'
 
 const profile = [[0,-1.4],[.72,-1.4],[.8,-1.3],[.8,.75],[.72,.95],[.34,1.12],[.3,1.35],[0,1.35]].map(([x,y]) => new Vector2(x,y))
 
@@ -21,52 +20,63 @@ const Model = ({ url }: { url: string }) => <primitive object={useGLTF(url).scen
 function Turn({ url, zoom }: { url?: string; zoom: number }) {
   const ref = useRef<Group>(null)
   const { gl } = useThree()
-  const [hovered, setHovered] = useState(false)
-  const [dragging, setDragging] = useState(false)
+  const draggingRef = useRef(false)
   const target = useRef({ x: 0, y: 0 })
   const last = useRef({ x: 0, y: 0, set: false })
-  useFrame(({ camera }) => {
-    const g = ref.current!
-    camera.zoom = zoom; camera.updateProjectionMatrix()
-    g.rotation.x += (target.current.x - g.rotation.x) * 0.22
-    g.rotation.y += (target.current.y - g.rotation.y) * 0.22
-  })
-  const begin = (event: ThreeEvent<PointerEvent>) => {
-    event.stopPropagation()
-    last.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY, set: true }
-    setDragging(true)
-    document.body.style.cursor = 'grabbing'
-    gl.domElement.setPointerCapture?.(event.pointerId)
-  }
-  const move = (event: ThreeEvent<PointerEvent>) => {
-    if (!dragging || !last.current.set) return
-    event.stopPropagation()
-    const dx = event.nativeEvent.clientX - last.current.x
-    const dy = event.nativeEvent.clientY - last.current.y
-    last.current.x = event.nativeEvent.clientX
-    last.current.y = event.nativeEvent.clientY
-    target.current.y += dx * 0.012
-    target.current.x += dy * 0.008
-  }
-  const end = (event: ThreeEvent<PointerEvent>) => {
-    if (!dragging) return
-    event.stopPropagation()
-    last.current.set = false
-    setDragging(false)
-    document.body.style.cursor = hovered ? 'grab' : ''
-    if (gl.domElement.hasPointerCapture?.(event.pointerId)) gl.domElement.releasePointerCapture(event.pointerId)
-  }
+  const { camera } = useThree()
+  useEffect(() => { camera.zoom = zoom; camera.updateProjectionMatrix() }, [camera, zoom])
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.rotation.set(0, 0, 0)
+      target.current = { x: 0, y: 0 }
+    }
+    const canvas = gl.domElement
+    const begin = (event: PointerEvent) => {
+      last.current = { x: event.clientX, y: event.clientY, set: true }
+      draggingRef.current = true
+      canvas.style.cursor = 'grabbing'
+      canvas.setPointerCapture?.(event.pointerId)
+    }
+    const move = (event: PointerEvent) => {
+      if (!draggingRef.current || !last.current.set) return
+      const dx = event.clientX - last.current.x
+      const dy = event.clientY - last.current.y
+      last.current.x = event.clientX
+      last.current.y = event.clientY
+      target.current.y += dx * 0.012
+      target.current.x += dy * 0.008
+      if (ref.current) {
+        ref.current.rotation.y = target.current.y
+        ref.current.rotation.x = target.current.x
+      }
+    }
+    const end = (event: PointerEvent) => {
+      if (!draggingRef.current) return
+      draggingRef.current = false
+      last.current.set = false
+      canvas.style.cursor = 'grab'
+      if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+    }
+    const enter = () => { if (!draggingRef.current) canvas.style.cursor = 'grab' }
+    const leave = () => { if (!draggingRef.current) canvas.style.cursor = '' }
+    canvas.style.touchAction = 'none'
+    canvas.addEventListener('pointerdown', begin)
+    canvas.addEventListener('pointermove', move)
+    canvas.addEventListener('pointerup', end)
+    canvas.addEventListener('pointercancel', end)
+    canvas.addEventListener('pointerenter', enter)
+    canvas.addEventListener('pointerleave', leave)
+    return () => {
+      canvas.removeEventListener('pointerdown', begin)
+      canvas.removeEventListener('pointermove', move)
+      canvas.removeEventListener('pointerup', end)
+      canvas.removeEventListener('pointercancel', end)
+      canvas.removeEventListener('pointerenter', enter)
+      canvas.removeEventListener('pointerleave', leave)
+    }
+  }, [gl])
   return (
-    <group
-      ref={ref}
-      onPointerEnter={(event) => { event.stopPropagation(); setHovered(true); if (!dragging) document.body.style.cursor = 'grab' }}
-      onPointerLeave={() => { if (!dragging) { setHovered(false); document.body.style.cursor = '' } }}
-      onPointerDown={begin}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
-      scale={hovered ? 1.015 : 1}
-    >
+    <group ref={ref}>
       <Center>{url ? <Resize height scale={3.4}><Model url={url} /></Resize> : <Dropper />}</Center>
     </group>
   )
