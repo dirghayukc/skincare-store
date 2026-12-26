@@ -1,11 +1,39 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer, Resize, Center, useGLTF } from '@react-three/drei'
-import { CanvasTexture, SRGBColorSpace, Vector2, type Group } from 'three'
+import { BufferAttribute, BufferGeometry, CanvasTexture, SRGBColorSpace, Vector2, type Group } from 'three'
 
 const profile = [[0,-1.4],[.72,-1.4],[.8,-1.3],[.8,.75],[.72,.95],[.34,1.12],[.3,1.35],[0,1.35]].map(([x,y]) => new Vector2(x,y))
 
+function createCurvedLabelGeometry(radius = 0.817, height = 1.15, centerY = -0.25, span = Math.PI * 1.18) {
+  const segments = 96
+  const geometry = new BufferGeometry()
+  const vertices: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  for (let i = 0; i <= segments; i++) {
+    const u = i / segments
+    const theta = -span / 2 + u * span
+    const x = Math.sin(theta) * radius
+    const z = Math.cos(theta) * radius
+    vertices.push(x, centerY - height / 2, z)
+    vertices.push(x, centerY + height / 2, z)
+    uvs.push(u, 0, u, 1)
+  }
+  for (let i = 0; i < segments; i++) {
+    const a = i * 2
+    indices.push(a, a + 1, a + 2)
+    indices.push(a + 1, a + 3, a + 2)
+  }
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(vertices), 3))
+  geometry.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  return geometry
+}
+
 function Dropper() {
+  const labelGeometry = useMemo(() => createCurvedLabelGeometry(), [])
   const labelTexture = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 1024
@@ -31,15 +59,18 @@ function Dropper() {
     texture.anisotropy = 8
     return texture
   }, [])
-  useEffect(() => () => labelTexture.dispose(), [labelTexture])
+  useEffect(() => () => {
+    labelTexture.dispose()
+    labelGeometry.dispose()
+  }, [labelTexture, labelGeometry])
   return (
     <group>
-      <mesh castShadow receiveShadow><latheGeometry args={[profile, 96]} /><meshPhysicalMaterial color="#a66f34" roughness={0.09} metalness={0.04} clearcoat={1} clearcoatRoughness={0.08} transmission={0.12} thickness={1.4} ior={1.45} transparent opacity={0.94} /></mesh>
-      <mesh position={[0,-.25,0]} castShadow><cylinderGeometry args={[.808,.808,1.15,96,1,true]} /><meshPhysicalMaterial color="#fffdf7" roughness={0.48} clearcoat={0.15} /></mesh>
-      <mesh position={[0,-.25,.813]} rotation={[0,0,0]}><planeGeometry args={[1.48,.72]} /><meshBasicMaterial map={labelTexture} transparent polygonOffset polygonOffsetFactor={-2} /></mesh>
-      <mesh position={[0,-.25,-.813]} rotation={[0,Math.PI,0]}><planeGeometry args={[1.48,.72]} /><meshBasicMaterial map={labelTexture} transparent polygonOffset polygonOffsetFactor={-2} /></mesh>
-      <mesh position={[0,1.5,0]} castShadow><cylinderGeometry args={[.43,.43,.36,96]} /><meshPhysicalMaterial color="#c4a15f" roughness={0.16} metalness={1} clearcoat={0.8} /></mesh>
-      <mesh position={[0,1.92,0]} castShadow><capsuleGeometry args={[.22,.42,16,64]} /><meshPhysicalMaterial color="#171514" roughness={0.44} clearcoat={0.18} /></mesh>
+      <group name="AmberGlassBody"><mesh castShadow receiveShadow><latheGeometry args={[profile, 96]} /><meshPhysicalMaterial color="#a66f34" roughness={0.09} metalness={0.04} clearcoat={1} clearcoatRoughness={0.08} transmission={0.12} thickness={1.4} ior={1.45} transparent opacity={0.94} /></mesh></group>
+      <group name="BottleLabel">
+        <mesh geometry={labelGeometry} castShadow receiveShadow renderOrder={2}><meshPhysicalMaterial map={labelTexture} color="#fffdf7" roughness={0.52} clearcoat={0.08} side={2} polygonOffset polygonOffsetFactor={-4} /></mesh>
+      </group>
+      <group name="MetallicGoldCollar"><mesh position={[0,1.5,0]} castShadow><cylinderGeometry args={[.43,.43,.36,96]} /><meshPhysicalMaterial color="#c4a15f" roughness={0.16} metalness={1} clearcoat={0.8} /></mesh></group>
+      <group name="BlackRubberDropper"><mesh position={[0,1.92,0]} castShadow><capsuleGeometry args={[.22,.42,16,64]} /><meshPhysicalMaterial color="#171514" roughness={0.44} clearcoat={0.18} /></mesh></group>
     </group>
   )
 }
@@ -108,7 +139,7 @@ function Turn({ url, zoom }: { url?: string; zoom: number }) {
     }
   }, [gl])
   return (
-    <group ref={ref}>
+    <group ref={ref} name="BottleRoot">
       <Center>{url ? <Resize height scale={3.4}><Model url={url} /></Resize> : <Dropper />}</Center>
     </group>
   )
