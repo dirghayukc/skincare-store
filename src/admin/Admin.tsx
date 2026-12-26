@@ -11,7 +11,7 @@ import { useMoney } from '../lib/catalog'
 const A: Role[] = ['super_admin', 'admin'], P: Role[] = [...A, 'product_manager'], O: Role[] = [...A, 'order_manager'], S: Role[] = ['super_admin']
 const view = { add: false, edit: false, remove: false }
 const sections: Record<string, [Role[], Config]> = {
-  products: [P, { table: 'products', fields: [['name','text'],['slug','text'],['status',['draft','published','archived']],['featured','bool'],['brand','text'],['short_description','area'],['description','area'],['ingredients','area'],['how_to_use','area'],['benefits','list'],['skin_types','list'],['concerns','list']] }],
+  products: [P, { table: 'products', fields: [['name','text'],['slug','text'],['status',['draft','published','archived']],['featured','bool'],['brand','text'],['vendor','text'],['subtitle','text'],['product_type','text'],['short_description','area'],['description','area'],['ingredients','area'],['how_to_use','area'],['benefits','list'],['skin_types','list'],['concerns','list'],['search_tags','list'],['seo_title','text'],['seo_description','area']] }],
   'variants-and-stock': [P, { table: 'product_variants', fields: [['product_id','ref:products'],['label','text'],['sku','text'],['price','number'],['stock','number'],['sale_price','number'],['low_stock_at','number']] }],
   media: [P, { table: 'product_images', fields: [['product_id','ref:products'],['kind',['image','video','model']],['url','file'],['position','number'],['alt','text']] }],
   categories: [P, { table: 'categories', fields: [['name','text'],['slug','text'],['visible','bool'],['image_url','file'],['description','area']] }],

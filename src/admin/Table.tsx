@@ -18,6 +18,11 @@ export default function Table({ table, fields, pk: key = ['id'], add = true, edi
   const [row, setRow] = useState<Row | null>(null)
   const [msg, setMsg] = useState(''), [search, setSearch] = useState(''), [busy, setBusy] = useState(false)
   const rows = useQuery({ queryKey: ['admin', table], queryFn: async () => (await supabase.from(table).select('*').limit(1000).throwOnError()).data as Row[] })
+  const productVariants = useQuery({
+    queryKey: ['admin', 'productVariants', row?.id],
+    enabled: table === 'products' && !!row?.id,
+    queryFn: async () => (await supabase.from('product_variants').select('*').eq('product_id', row!.id).limit(1).throwOnError()).data?.[0] as Row | undefined,
+  })
   const refs = useQuery({
     queryKey: ['refs', table],
     queryFn: async () => Object.fromEntries(await Promise.all(fields.filter(f => String(f[1]).startsWith('ref:')).map(async ([k, t]) => {
@@ -46,7 +51,53 @@ export default function Table({ table, fields, pk: key = ['id'], add = true, edi
         else if (t === 'date') v = new Date(v).toISOString()
         values[k] = v
       }
-      await (isNew ? supabase.from(table).insert(values) : supabase.from(table).update(values).match(match(row!))).throwOnError()
+      if (table === 'products' && isNew) {
+        if (!values.slug) values.slug = String(values.name).toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      }
+      if (table === 'products') {
+        const price = Number(d.get('variant_price') || 0)
+        const salePriceRaw = String(d.get('variant_sale_price') || '').trim()
+        const salePrice = salePriceRaw ? Number(salePriceRaw) : null
+        const stock = Number(d.get('variant_stock') || 0)
+        const lowStock = Number(d.get('variant_low_stock') || 5)
+        const sku = String(d.get('variant_sku') || '').trim()
+        const barcode = String(d.get('variant_barcode') || '').trim()
+        const weight = d.get('variant_weight') ? Number(d.get('variant_weight')) : null
+        const weightUnit = String(d.get('variant_weight_unit') || 'g')
+        let productId = row!.id as string | undefined
+        if (isNew) {
+          const inserted = await supabase.from(table).insert(values).select('id').single().throwOnError()
+          productId = inserted.data?.id
+        } else {
+          await supabase.from(table).update(values).match(match(row!)).throwOnError()
+        }
+        if (!productId) throw new Error('Product could not be saved.')
+        const variantValues: Row = {
+          product_id: productId,
+          label: String(d.get('variant_label') || 'Default'),
+          sku: sku || `GF-${productId.slice(0, 8).toUpperCase()}`,
+          price,
+          stock,
+          low_stock_at: lowStock,
+        }
+        if (salePrice !== null) variantValues.sale_price = salePrice
+        if (barcode) variantValues.barcode = barcode
+        if (weight !== null) variantValues.weight = weight
+        variantValues.weight_unit = weightUnit
+        const existing = productVariants.data
+        if (isNew || !existing) {
+          await supabase.from('product_variants').insert(variantValues).throwOnError()
+        } else {
+          await supabase.from('product_variants').update(variantValues).eq('id', existing.id).throwOnError()
+        }
+        const imageFile = d.get('product_image_file') as File
+        if (imageFile?.size) {
+          const imageUrl = await upload(imageFile)
+          await supabase.from('product_images').insert({ product_id: productId, kind: 'image', url: imageUrl, position: 0 }).throwOnError()
+        }
+      } else {
+        await (isNew ? supabase.from(table).insert(values) : supabase.from(table).update(values).match(match(row!))).throwOnError()
+      }
       setRow(null); setMsg('Saved.'); rows.refetch()
     } catch (x: any) { setMsg(x.message ?? 'Not saved.') }
     setBusy(false)
@@ -63,6 +114,39 @@ export default function Table({ table, fields, pk: key = ['id'], add = true, edi
       {msg && <p role="status" className="mb-4 rounded-lg border border-[#E7E1DA] bg-white px-4 py-3 text-sm">{msg || rows.error?.message}</p>}
       {row && <><button className="fixed inset-0 z-40 bg-black/30" aria-label="Close editor" onClick={()=>setRow(null)}/><form key={key.map(k => row[k]).join()} onSubmit={save} className="fixed inset-y-0 right-0 z-50 w-full max-w-xl overflow-y-auto bg-[#FDFCFB] p-6 shadow-2xl">
         <div className="mb-6 flex items-center justify-between border-b border-[#E7E1DA] pb-4"><div><p className="text-xs uppercase tracking-[0.16em] text-[#9A8F85]">{table}</p><h2 className="mt-1 text-2xl">{isNew ? 'Create record' : 'Edit record'}</h2></div><button type="button" className="grid h-9 w-9 place-items-center rounded-lg border border-[#E2DDD6]" onClick={()=>setRow(null)} aria-label="Close editor">×</button></div>
+        {table === 'products' && <div className="mb-6 grid gap-4">
+          <section className="rounded-2xl border border-[#E7E1DA] bg-white p-5">
+            <h3 className="mb-4 text-base font-semibold">Media</h3>
+            <label className="flex min-h-32 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#CFC5B7] bg-[#FAF8F5] text-center">
+              <span><strong className="block text-sm">Add product images</strong><span className="mt-1 block text-xs text-[#978D82]">JPEG, PNG or WebP · 25 MB max</span></span>
+              <input name="product_image_file" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" />
+            </label>
+          </section>
+          <section className="rounded-2xl border border-[#E7E1DA] bg-white p-5">
+            <h3 className="mb-4 text-base font-semibold">Pricing</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm">Price<input name="variant_price" type="number" min="0" step="0.01" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.price ?? ''} /></label>
+              <label className="text-sm">Compare-at price<input name="variant_sale_price" type="number" min="0" step="0.01" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.sale_price ?? ''} /></label>
+            </div>
+            <p className="mt-3 text-xs text-[#978D82]">Compare-at price is optional. Leave it blank for no sale.</p>
+          </section>
+          <section className="rounded-2xl border border-[#E7E1DA] bg-white p-5">
+            <h3 className="mb-4 text-base font-semibold">Inventory</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm">SKU<input name="variant_sku" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.sku ?? ''} placeholder="GF-001" /></label>
+              <label className="text-sm">Barcode<input name="variant_barcode" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.barcode ?? ''} placeholder="ISBN, UPC or GTIN" /></label>
+              <label className="text-sm">Quantity<input name="variant_stock" type="number" min="0" step="1" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.stock ?? 0} /></label>
+              <label className="text-sm">Low stock alert<input name="variant_low_stock" type="number" min="0" step="1" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.low_stock_at ?? 5} /></label>
+              <label className="text-sm">Weight<input name="variant_weight" type="number" min="0" step="0.001" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.weight ?? ''} /></label>
+              <label className="text-sm">Unit<select name="variant_weight_unit" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3" defaultValue={productVariants.data?.weight_unit ?? 'g'}><option value="g">grams (g)</option><option value="kg">kilograms (kg)</option><option value="ml">milliliters (ml)</option><option value="l">liters (l)</option><option value="oz">ounces (oz)</option></select></label>
+            </div>
+            <label className="mt-4 block text-sm">Inventory tracking<select name="inventory_tracking" className="mt-2 w-full rounded-xl border border-[#DED8D1] px-3 py-3"><option value="tracked">Track quantity</option><option value="untracked">Don’t track quantity</option></select></label>
+          </section>
+          <section className="rounded-2xl border border-[#E7E1DA] bg-white p-5">
+            <h3 className="mb-4 text-base font-semibold">Shipping</h3>
+            <label className="flex items-center gap-3 text-sm"><input type="checkbox" name="physical_product" defaultChecked /> This is a physical product</label>
+          </section>
+        </div>}
         <div className="space-y-5">
         {fields.map(([k, t]) => {
           const v = row[k], label = k.replace(/_/g, ' ')
