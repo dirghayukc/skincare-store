@@ -11,7 +11,7 @@ export default function Layout() {
   const count = useCart().reduce((s, l) => s + l.quantity, 0)
   useEffect(() => { setOpen(false); window.scrollTo(0, 0) }, [path])
   const store = useStore().data
-  const name = store?.store_name ?? 'Your Brand'
+  const name = store?.store_name ?? 'Glow Forever'
   const notice = useSections().data?.announcement?.text
   useEffect(() => { document.title = name }, [name])
   return (
