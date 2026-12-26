@@ -1,0 +1,13 @@
+@import "tailwindcss";
+@theme {
+  --color-porcelain: #FBF9F6; --color-sand: #E9DFD3; --color-ink: #29231F; --color-gold: #8A6B38;
+  --font-display: Marcellus, Georgia, serif; --font-sans: Figtree, system-ui, sans-serif;
+}
+body { @apply bg-porcelain text-ink font-sans antialiased; }
+h1, h2 { @apply font-display; }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 3px; }
+@layer components {
+  .field { @apply w-full border-b border-ink/30 bg-transparent py-3 outline-none focus:border-gold; }
+  .btn { @apply bg-ink px-8 py-3 text-porcelain transition-colors hover:bg-gold disabled:opacity-50; }
+  .link { @apply underline underline-offset-4 hover:text-gold; }
+}
