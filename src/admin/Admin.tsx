@@ -35,6 +35,11 @@ const useOrders = () => useQuery({ queryKey: ['admin', 'orders'], refetchInterva
 
 function Overview() {
   const money = useMoney(), { data = [], error } = useOrders()
+  const metrics = useQuery({
+    queryKey: ['admin','dashboard-metrics'],
+    refetchInterval: 60000,
+    queryFn: async () => (await supabase.rpc('dashboard_metrics').throwOnError()).data as Record<string, number>,
+  })
   const counts = useQuery({ queryKey: ['admin', 'counts'], queryFn: async () => {
     const [c, p, v] = await Promise.all([supabase.from('profiles').select('*', { count: 'exact', head: true }), supabase.from('products').select('*', { count: 'exact', head: true }), supabase.from('product_variants').select('sku, stock, low_stock_at')])
     return { customers: c.count, products: p.count, low: v.data?.filter(x => x.stock <= x.low_stock_at) ?? [] }
@@ -47,10 +52,10 @@ function Overview() {
   const recent = data.slice(0, 5)
   const pending = data.filter(o => o.status === 'pending').length
   const cards = [
-    { label: 'Total revenue', value: money(paid.reduce((s, o) => s + o.total, 0)), icon: TrendingUp, tone: 'bg-[#EEF7F0] text-[#3F7351]' },
-    { label: 'Orders', value: data.length, icon: ShoppingCart, tone: 'bg-[#EEF2FF] text-[#526A9B]' },
-    { label: 'Pending', value: pending, icon: AlertTriangle, tone: 'bg-[#FFF4E5] text-[#9A7135]' },
-    { label: 'Customers', value: counts.data?.customers ?? 0, icon: Users, tone: 'bg-[#F5EEFA] text-[#795A91]' },
+    { label: 'Paid revenue', value: money(metrics.data?.total_revenue ?? 0), icon: TrendingUp, tone: 'bg-[#EEF7F0] text-[#3F7351]' },
+    { label: 'Orders', value: metrics.data?.total_orders ?? data.length, icon: ShoppingCart, tone: 'bg-[#EEF2FF] text-[#526A9B]' },
+    { label: 'Pending', value: metrics.data?.pending_orders ?? pending, icon: AlertTriangle, tone: 'bg-[#FFF4E5] text-[#9A7135]' },
+    { label: 'Customers', value: metrics.data?.total_customers ?? counts.data?.customers ?? 0, icon: Users, tone: 'bg-[#F5EEFA] text-[#795A91]' },
   ]
   return <div>
     {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error.message}</p>}
@@ -81,7 +86,11 @@ function AdminOrders() {
   const [search, setSearch] = useState(''), [status, setStatus] = useState(''), [open, setOpen] = useState(''), [msg, setMsg] = useState('')
   async function change(id: string, next: string) {
     if (['cancelled','refunded'].includes(next) && !confirm(`Mark this order ${next}? Refunds must be made with the payment provider.`)) return
-    const { error } = await supabase.from('orders').update({ status: next }).eq('id', id)
+    const { error } = await supabase.rpc('set_order_status', {
+      p_order_id: id,
+      next_status: next,
+      note: `Status changed to ${next}`,
+    })
     setMsg(error?.message ?? 'Status updated.'); q.refetch()
   }
   return <div className="rounded-2xl border border-[#E8E3DD] bg-white p-5">

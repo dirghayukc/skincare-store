@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import AddressFields, { readAddress, type Address } from '../components/AddressFields'
@@ -13,6 +13,7 @@ export default function Cart({ checkout }: { checkout?: boolean }) {
   const { data = [], isLoading } = useProducts()
   const [code, setCode] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false)
   const [same, setSame] = useState(true), [chosen, setChosen] = useState(0)
+  const idempotencyKey = useRef(`${crypto.randomUUID()}`)
   const rows = cart.flatMap(l => data.flatMap(p => p.product_variants.filter(v => v.id === l.variant_id).map(v => ({ ...l, p, v }))))
   const items = rows.map(({ variant_id, quantity }) => ({ variant_id, quantity }))
   const subtotal = rows.reduce((s, r) => s + (r.v.sale_price ?? r.v.price) * r.quantity, 0)
@@ -25,7 +26,14 @@ export default function Cart({ checkout }: { checkout?: boolean }) {
   async function place(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); setBusy(true); setMsg('')
     const d = new FormData(e.currentTarget), ship = readAddress(d), method = String(d.get('method'))
-    const { data: id, error } = await supabase.rpc('place_order', { items, ship, bill: same ? ship : readAddress(d, 'bill_'), method, coupon: code || null })
+    const { data: id, error } = await supabase.rpc('place_order_secure', {
+      items,
+      ship,
+      bill: same ? ship : readAddress(d, 'bill_'),
+      method,
+      coupon: code || null,
+      p_idempotency_key: idempotencyKey.current,
+    })
     setBusy(false)
     if (error) return setMsg(error.message)
     if (d.get('save')) await supabase.from('addresses').insert(ship)

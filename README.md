@@ -1,5 +1,58 @@
 # GLOW FOREVER
 
+## Production commerce backend
+
+The backend is implemented with Supabase PostgreSQL, RLS, database functions, and atomic inventory updates.
+
+### Required migrations
+
+Run migrations in numeric order in the Supabase SQL Editor or by your migration runner:
+
+`001_init.sql` through `013_dashboard_metrics.sql`.
+
+`008_ecommerce_hardening.sql` adds the secure quote/checkout functions, reservations, shipment, refund, support, payment-event, audit, and status-history structures.
+
+`009_order_number_and_status.sql` provides GLOW FOREVER order numbers and status integrity.
+
+`010_secure_checkout_fix.sql` fixes idempotent checkout parameter handling.
+
+`012_order_status_parameter_fix.sql` provides the RPC used for safe order status transitions and stock restoration.
+
+`013_dashboard_metrics.sql` provides role-protected database metrics.
+
+### Environment variables
+
+Frontend variables:
+
+```text
+VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+VITE_PAYMENT_METHODS=cod
+```
+
+Supabase Edge Function secrets:
+
+```text
+SITE_URL=https://YOUR-DOMAIN
+PAYMENTS_ENV=test
+ESEWA_PRODUCT_CODE=
+ESEWA_SECRET_KEY=
+KHALTI_SECRET_KEY=
+CRON_SECRET=
+```
+
+The eSewa and Khalti integrations require live or sandbox merchant credentials. Card payment is not enabled until a hosted/tokenized provider and its secrets are configured. No payment secret belongs in a `VITE_` variable or in GitHub.
+
+### Commerce tests
+
+Set database credentials and run:
+
+```text
+SUPABASE_DB_HOST=db.YOUR-PROJECT.supabase.co SUPABASE_DB_PASSWORD=YOUR-DB-PASSWORD npm run test:commerce
+```
+
+The test suite uses a temporary product and variant fixture and rolls all changes back. It verifies server quote totals, insufficient inventory rejection, atomic stock deduction, idempotent checkout, and cancellation restoration.
+
 ## Phase 1 setup
 1. Create a project at supabase.com.
 2. In the SQL Editor, run `supabase/migrations/001_init.sql` once.
