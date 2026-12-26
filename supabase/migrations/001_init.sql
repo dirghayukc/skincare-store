@@ -29,7 +29,7 @@ create table testimonials (id uuid primary key default gen_random_uuid(), author
 create table faqs (id uuid primary key default gen_random_uuid(), question text not null, answer text not null, position int not null default 0, visible boolean not null default true);
 create table inventory_logs (id bigint generated always as identity primary key, variant_id uuid references product_variants on delete cascade, change int not null, reason text, actor uuid, created_at timestamptz not null default now());
 create table notifications (id bigint generated always as identity primary key, kind text not null, message text not null, read boolean not null default false, created_at timestamptz not null default now());
-create table store_settings (id int primary key default 1 check (id = 1), store_name text not null default 'Your Brand', currency text not null default 'NPR', shipping_fee numeric(10,2) not null default 0, free_shipping_over numeric(10,2), tax_percent numeric(5,2) not null default 0, public jsonb not null default '{}');
+create table store_settings (id int primary key default 1 check (id = 1), store_name text not null default 'GLOW FOREVER', currency text not null default 'NPR', shipping_fee numeric(10,2) not null default 0, free_shipping_over numeric(10,2), tax_percent numeric(5,2) not null default 0, public jsonb not null default '{}');
 insert into store_settings default values;
 create table newsletter_subscribers (email text primary key check (email ~* '^[^@\s]+@[^@\s]+$'), created_at timestamptz not null default now());
 create table admin_audit_logs (id bigint generated always as identity primary key, actor uuid, action text, table_name text, row_data jsonb, created_at timestamptz not null default now());

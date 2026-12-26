@@ -32,8 +32,9 @@ export default function Home() {
       <section className="bg-sand">
         <div className="mx-auto grid max-w-6xl items-center px-6 md:grid-cols-2">
           <div className="pt-12 md:pt-0">
-            <h1 className="text-5xl leading-tight md:text-7xl">{s.hero?.title ?? 'Skincare for your daily ritual'}</h1>
-            <p className="my-8 max-w-md text-lg">{s.hero?.body ?? 'Discover the collection.'}</p>
+            <p className="mb-5 text-xs font-medium uppercase tracking-[0.34em] text-gold">GLOW FOREVER</p>
+            <h1 className="text-5xl leading-tight md:text-7xl">{s.hero?.title ?? 'Beauty That Never Fades.'}</h1>
+            <p className="my-8 max-w-md text-lg">{s.hero?.body ?? 'Luxury skincare rituals for radiant, timeless beauty.'}</p>
             <a className="btn inline-block" href="#featured">See featured products</a>
           </div>
           <Hero3D model={s.hero?.model_url} image={s.hero?.image_url} />

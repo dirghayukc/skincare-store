@@ -14,7 +14,7 @@ export default function ProductPage() {
   const { data = [], isLoading } = useProducts()
   const p = data.find(x => x.slug === slug)
   const [shot, setShot] = useState(0), [size, setSize] = useState(0), [zoom, setZoom] = useState(1), [msg, setMsg] = useState('')
-  useEffect(() => { setShot(0); setSize(0); setZoom(1); setMsg(''); if (p) { document.title = p.name; document.querySelector('meta[name=description]')?.setAttribute('content', p.short_description ?? p.name) } }, [p?.id])
+  useEffect(() => { setShot(0); setSize(0); setZoom(1); setMsg(''); if (p) { document.title = `${p.name} | GLOW FOREVER`; document.querySelector('meta[name=description]')?.setAttribute('content', p.short_description ?? p.name) } }, [p?.id])
   const related = useQuery({ queryKey: ['related', p?.id], enabled: !!p, queryFn: async () => (await supabase.from('related_products').select('related_id').eq('product_id', p!.id).throwOnError()).data!.map(r => r.related_id as string) })
   if (isLoading) return <p className="p-10">Loading…</p>
   if (!p) return <p className="p-10">We couldn’t find that product. <Link className="link" to="/shop">Browse the shop</Link></p>

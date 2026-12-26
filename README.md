@@ -1,4 +1,4 @@
-# Skincare store
+# GLOW FOREVER
 
 ## Phase 1 setup
 1. Create a project at supabase.com.
