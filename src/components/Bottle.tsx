@@ -1,15 +1,43 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer, Resize, Center, useGLTF } from '@react-three/drei'
-import { Vector2, type Group } from 'three'
+import { CanvasTexture, SRGBColorSpace, Vector2, type Group } from 'three'
 
 const profile = [[0,-1.4],[.72,-1.4],[.8,-1.3],[.8,.75],[.72,.95],[.34,1.12],[.3,1.35],[0,1.35]].map(([x,y]) => new Vector2(x,y))
 
 function Dropper() {
+  const labelTexture = useMemo(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1024
+    canvas.height = 512
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#fffdf7'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.textAlign = 'center'
+    context.fillStyle = '#29231F'
+    context.font = '700 84px Georgia'
+    context.fillText('GLOW FOREVER', 512, 205)
+    context.fillStyle = '#9A7A44'
+    context.font = '500 34px Arial'
+    context.fillText('BEAUTY THAT NEVER FADES', 512, 280)
+    context.strokeStyle = '#C9A86A'
+    context.lineWidth = 5
+    context.beginPath()
+    context.moveTo(270, 330)
+    context.lineTo(754, 330)
+    context.stroke()
+    const texture = new CanvasTexture(canvas)
+    texture.colorSpace = SRGBColorSpace
+    texture.anisotropy = 8
+    return texture
+  }, [])
+  useEffect(() => () => labelTexture.dispose(), [labelTexture])
   return (
     <group>
       <mesh castShadow receiveShadow><latheGeometry args={[profile, 96]} /><meshPhysicalMaterial color="#a66f34" roughness={0.09} metalness={0.04} clearcoat={1} clearcoatRoughness={0.08} transmission={0.12} thickness={1.4} ior={1.45} transparent opacity={0.94} /></mesh>
       <mesh position={[0,-.25,0]} castShadow><cylinderGeometry args={[.808,.808,1.15,96,1,true]} /><meshPhysicalMaterial color="#fffdf7" roughness={0.48} clearcoat={0.15} /></mesh>
+      <mesh position={[0,-.25,.813]} rotation={[0,0,0]}><planeGeometry args={[1.48,.72]} /><meshBasicMaterial map={labelTexture} transparent polygonOffset polygonOffsetFactor={-2} /></mesh>
+      <mesh position={[0,-.25,-.813]} rotation={[0,Math.PI,0]}><planeGeometry args={[1.48,.72]} /><meshBasicMaterial map={labelTexture} transparent polygonOffset polygonOffsetFactor={-2} /></mesh>
       <mesh position={[0,1.5,0]} castShadow><cylinderGeometry args={[.43,.43,.36,96]} /><meshPhysicalMaterial color="#c4a15f" roughness={0.16} metalness={1} clearcoat={0.8} /></mesh>
       <mesh position={[0,1.92,0]} castShadow><capsuleGeometry args={[.22,.42,16,64]} /><meshPhysicalMaterial color="#171514" roughness={0.44} clearcoat={0.18} /></mesh>
     </group>
@@ -28,7 +56,7 @@ function Turn({ url, zoom }: { url?: string; zoom: number }) {
   useFrame((_, dt) => {
     if (!ref.current) return
     if (!draggingRef.current) {
-      rotationY.current += Math.min(dt, 0.05) * 0.26
+      rotationY.current += Math.min(dt, 0.05) * 0.52
     }
     ref.current.rotation.set(0, rotationY.current, 0)
   })
