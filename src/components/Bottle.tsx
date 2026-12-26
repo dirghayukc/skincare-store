@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer, Resize, Center, useGLTF } from '@react-three/drei'
 import { Vector2, type Group } from 'three'
 
@@ -25,6 +25,14 @@ function Turn({ url, zoom }: { url?: string; zoom: number }) {
   const last = useRef({ x: 0, y: 0, set: false })
   const { camera } = useThree()
   useEffect(() => { camera.zoom = zoom; camera.updateProjectionMatrix() }, [camera, zoom])
+  useFrame((_, dt) => {
+    if (!ref.current) return
+    if (!draggingRef.current) {
+      target.current.y += Math.min(dt, 0.05) * 0.26
+    }
+    ref.current.rotation.y = target.current.y
+    ref.current.rotation.x += (target.current.x - ref.current.rotation.x) * 0.22
+  })
   useEffect(() => {
     if (ref.current) {
       ref.current.rotation.set(0, 0, 0)
@@ -95,6 +103,10 @@ export default function Bottle({ url, zoom = 1 }: { url?: string; zoom?: number 
       <ambientLight intensity={0.6} />
       <directionalLight position={[4, 5, 3]} intensity={1.6} />
       <Turn url={url} zoom={zoom} />
+      <mesh position={[0, -1.78, 0]} receiveShadow>
+        <cylinderGeometry args={[1.72, 1.72, 0.055, 96]} />
+        <meshStandardMaterial color="#E8DDC8" roughness={0.7} metalness={0.04} />
+      </mesh>
       <ContactShadows position={[0, -2, 0]} opacity={0.35} blur={2.5} scale={8} />
       <Environment resolution={128}>
         <Lightformer position={[-4, 1, 2]} scale={[2, 6, 1]} intensity={2} />
