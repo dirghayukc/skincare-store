@@ -1,7 +1,8 @@
-import { useRef } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useRef, useState } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer, Resize, Center, useGLTF } from '@react-three/drei'
 import { Vector2, type Group } from 'three'
+import type { ThreeEvent } from '@react-three/fiber'
 
 const profile = [[0,-1.4],[.72,-1.4],[.8,-1.3],[.8,.75],[.72,.95],[.34,1.12],[.3,1.35],[0,1.35]].map(([x,y]) => new Vector2(x,y))
 
@@ -17,26 +18,73 @@ function Dropper() {
 }
 const Model = ({ url }: { url: string }) => <primitive object={useGLTF(url).scene} />
 
-function Turn({ url, still, zoom }: { url?: string; still: boolean; zoom: number }) {
+function Turn({ url, zoom }: { url?: string; zoom: number }) {
   const ref = useRef<Group>(null)
-  const spin = useRef(0)
-  useFrame(({ pointer, camera }, dt) => {
-    if (!still) spin.current += dt * 0.25
+  const { gl } = useThree()
+  const [hovered, setHovered] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const target = useRef({ x: 0, y: 0 })
+  const last = useRef({ x: 0, y: 0, set: false })
+  useFrame(({ camera }) => {
     const g = ref.current!
     camera.zoom = zoom; camera.updateProjectionMatrix()
-    g.rotation.y = spin.current + pointer.x * 0.7 + window.scrollY * 0.004
-    g.rotation.x = -pointer.y * 0.15
+    g.rotation.x += (target.current.x - g.rotation.x) * 0.22
+    g.rotation.y += (target.current.y - g.rotation.y) * 0.22
   })
-  return <group ref={ref}><Center>{url ? <Resize height scale={3.4}><Model url={url} /></Resize> : <Dropper />}</Center></group>
+  const begin = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation()
+    last.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY, set: true }
+    setDragging(true)
+    document.body.style.cursor = 'grabbing'
+    gl.domElement.setPointerCapture?.(event.pointerId)
+  }
+  const move = (event: ThreeEvent<PointerEvent>) => {
+    if (!dragging || !last.current.set) return
+    event.stopPropagation()
+    const dx = event.nativeEvent.clientX - last.current.x
+    const dy = event.nativeEvent.clientY - last.current.y
+    last.current.x = event.nativeEvent.clientX
+    last.current.y = event.nativeEvent.clientY
+    target.current.y += dx * 0.012
+    target.current.x += dy * 0.008
+  }
+  const end = (event: ThreeEvent<PointerEvent>) => {
+    if (!dragging) return
+    event.stopPropagation()
+    last.current.set = false
+    setDragging(false)
+    document.body.style.cursor = hovered ? 'grab' : ''
+    if (gl.domElement.hasPointerCapture?.(event.pointerId)) gl.domElement.releasePointerCapture(event.pointerId)
+  }
+  return (
+    <group
+      ref={ref}
+      onPointerEnter={(event) => { event.stopPropagation(); setHovered(true); if (!dragging) document.body.style.cursor = 'grab' }}
+      onPointerLeave={() => { if (!dragging) { setHovered(false); document.body.style.cursor = '' } }}
+      onPointerDown={begin}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+      scale={hovered ? 1.015 : 1}
+    >
+      <Center>{url ? <Resize height scale={3.4}><Model url={url} /></Resize> : <Dropper />}</Center>
+    </group>
+  )
 }
 
 export default function Bottle({ url, zoom = 1 }: { url?: string; zoom?: number }) {
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   return (
-    <Canvas dpr={[1, 1.75]} camera={{ position: [0, 0.3, 7], fov: 35 }} aria-label="3D product bottle">
+    <Canvas
+      dpr={[1, 1.75]}
+      camera={{ position: [0, 0.3, 7], fov: 35 }}
+      aria-label="Interactive 360-degree 3D GLOW FOREVER bottle"
+      gl={{ antialias: true, alpha: true }}
+      style={{ touchAction: 'none', cursor: 'grab' }}
+      onCreated={({ gl }) => { gl.domElement.setAttribute('data-testid', 'interactive-product-viewer') }}
+    >
       <ambientLight intensity={0.6} />
       <directionalLight position={[4, 5, 3]} intensity={1.6} />
-      <Turn url={url} still={still} zoom={zoom} />
+      <Turn url={url} zoom={zoom} />
       <ContactShadows position={[0, -2, 0]} opacity={0.35} blur={2.5} scale={8} />
       <Environment resolution={128}>
         <Lightformer position={[-4, 1, 2]} scale={[2, 6, 1]} intensity={2} />
